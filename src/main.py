@@ -9,14 +9,31 @@ You will implement the functions in recommender.py:
 - ScoringStrategy classes (EnergyFocusedStrategy, GenreFirstStrategy, MoodFirstStrategy, BalancedStrategy)
 """
 
+import logging
+import os
+from pathlib import Path
 from recommender import (
 	load_songs, 
 	recommend_songs,
-	EnergyFocusedStrategy,
-	GenreFirstStrategy,
-	MoodFirstStrategy,
 	BalancedStrategy
 )
+
+# Create logs directory if it doesn't exist
+log_dir = Path(__file__).parent.parent / "logs"
+log_dir.mkdir(exist_ok=True)
+
+# Configure logging
+logging.basicConfig(
+	level=logging.INFO,
+	format='[%(asctime)s] %(levelname)s: %(message)s',
+	datefmt='%Y-%m-%d %H:%M:%S',
+	handlers=[
+		logging.FileHandler('logs/recommender.log'),
+		logging.StreamHandler()
+	]
+)
+
+logger = logging.getLogger(__name__)
 
 try:
 	from tabulate import tabulate
@@ -30,7 +47,7 @@ def print_recommendations_table(recommendations, title="Recommendations"):
 	Display recommendations in a formatted table using tabulate.
 	
 	Args:
-		recommendations: List of (song, score, explanation) tuples
+		recommendations: List of (song, score, confidence, explanation) tuples
 		title: Title for the table
 	"""
 	if not recommendations:
@@ -40,17 +57,18 @@ def print_recommendations_table(recommendations, title="Recommendations"):
 	# Prepare table data
 	table_data = []
 	for i, rec in enumerate(recommendations, 1):
-		song, score, explanation = rec
+		song, score, confidence, explanation = rec
 		table_data.append([
 			i,
 			song['title'],
 			song['artist'],
 			song['genre'],
 			f"{score:.2f}",
+			f"{confidence:.2f}",
 			explanation
 		])
 	
-	headers = ["#", "Title", "Artist", "Genre", "Score", "Reason"]
+	headers = ["#", "Title", "Artist", "Genre", "Score", "Confidence", "Reason"]
 	
 	print(f"\n{title}")
 	print(tabulate(table_data, headers=headers, tablefmt="grid"))
@@ -58,136 +76,97 @@ def print_recommendations_table(recommendations, title="Recommendations"):
 
 
 def main() -> None:
-    songs = load_songs("data/songs.csv") 
+    logger.info("="*80)
+    logger.info("MUSIC RECOMMENDER WITH CONFIDENCE SCORING - Starting application")
+    logger.info("="*80)
+    
+    songs = load_songs("data/songs.csv")
 
-    # Starter example profile
-    user_prefs = {"genre": "pop", "mood": "happy", "energy": 0.8}
+    # Use Balanced strategy for testing
+    strategy = BalancedStrategy()
 
-    # Available scoring strategies
-    strategies = [
-        EnergyFocusedStrategy(),
-        GenreFirstStrategy(),
-        MoodFirstStrategy(),
-        BalancedStrategy()
-    ]
-
-    print("\n" + "="*70)
-    print("MUSIC RECOMMENDER SIMULATION - MULTIPLE STRATEGIES")
-    print("="*70)
-    print(f"\nUser Profile: {user_prefs}")
-    print(f"(Genre: {user_prefs['genre']}, Mood: {user_prefs['mood']}, Energy: {user_prefs['energy']})\n")
-
-    # Test each strategy
-    for strategy in strategies:
-        print("\n" + "="*100)
-        print(f"STRATEGY: {strategy.get_name()}")
-        print("="*100)
-        recommendations = recommend_songs(user_prefs, songs, k=5, strategy=strategy)
-
-        print_recommendations_table(recommendations, f"Top 5 recommendations (without diversity penalty)")
-        
-        # Show same strategy WITH diversity penalty
-        recommendations_diverse = recommend_songs(user_prefs, songs, k=5, strategy=strategy, use_diversity_penalty=True)
-        print_recommendations_table(recommendations_diverse, f"Top 5 recommendations (WITH diversity penalty)")
-
-    # Define regular user preference profiles
-    regular_profiles = {
-        "High-Energy Pop": {
+    # Define 2 user profiles to test
+    user_profiles = {
+        "High-Energy Pop Fan": {
             "genre": "pop",
             "mood": "happy",
             "energy": 0.8
         },
-        "Chill Lofi": {
+        "Chill Lofi Listener": {
             "genre": "lofi",
             "mood": "chill",
             "energy": 0.4
-        },
-        "Deep Intense Rock": {
-            "genre": "rock",
-            "mood": "intense",
-            "energy": 0.9
         }
     }
 
-    # Define adversarial and edge case user profiles
-    edge_case_profiles = {
-        "Impossible Combo": {
-            # No song has both rock + chill (rock is intense, lofi is chill)
-            "genre": "rock",
-            "mood": "chill",
-            "energy": 0.5
-        },
-        "Extreme High Energy": {
-            # Maximum energy preference (1.0) - only metal/edm get close
-            "genre": "pop",
-            "mood": "happy",
-            "energy": 1.0
-        },
-        "Extreme Low Energy": {
-            # Minimum energy preference (0.0) - tests if near-zero energy songs win
-            "genre": "pop",
-            "mood": "happy",
-            "energy": 0.0
-        },
-        "Zero Points Profile": {
-            # Genre/mood don't exist in dataset - will get 0 points from matching
-            "genre": "reggaeton",  # Not in dataset
-            "mood": "ecstatic",     # Not in dataset
-            "energy": 0.5
-        },
-        "Genre Only": {
-            # Matches only genre (pop), no mood match - tests if 2.0 + energy is enough
-            "genre": "pop",
-            "mood": "melancholic",  # No pop songs are melancholic
-            "energy": 0.82
-        },
-        "Energy Cliff Test": {
-            # Tests if a genre/mood match trumps terrible energy mismatch
-            # User wants high energy folk (folk is always 0.25-0.45 energy)
-            "genre": "folk",
-            "mood": "sad",
-            "energy": 0.95  # Huge mismatch with folk's low energy
-        },
-        "All Zeros": {
-            # Technically valid but meaningless
-            "genre": "pop",
-            "mood": "happy",
-            "energy": 0.5
-        }
-    }
+    print("\n" + "="*80)
+    print("MUSIC RECOMMENDER WITH CONFIDENCE SCORING")
+    print("="*80)
+    print(f"\nStrategy: {strategy.get_name()}")
+    print(f"Loaded {len(songs)} songs\n")
 
-    # Test regular profiles with different strategies
-    print("\n\n" + "="*100)
-    print("REGULAR USER PROFILES - TESTED WITH ALL STRATEGIES")
-    print("="*100)
-    
-    for profile_name, user_prefs in regular_profiles.items():
-        print(f"\n{'='*100}")
-        print(f"Profile: {profile_name} | Preferences: {user_prefs}")
-        print(f"{'='*100}")
+    # Test each user profile
+    all_confidences = []
+    for profile_name, user_prefs in user_profiles.items():
+        logger.info(f"Testing profile: {profile_name}")
         
-        for strategy in strategies:
-            recommendations = recommend_songs(user_prefs, songs, k=3, strategy=strategy)
-            print_recommendations_table(recommendations, f"  [{strategy.get_name()}] Top 3")
-
-    # Test edge case profiles
-    print("\n\n" + "="*100)
-    print("EDGE CASE & ADVERSARIAL PROFILES")
-    print("="*100)
+        print("\n" + "="*80)
+        print(f"USER PROFILE: {profile_name}")
+        print("="*80)
+        print(f"Preferences: Genre={user_prefs['genre']}, Mood={user_prefs['mood']}, Energy={user_prefs['energy']}")
+        
+        # Get top 10 recommendations
+        recommendations = recommend_songs(user_prefs, songs, k=10, strategy=strategy)
+        print_recommendations_table(recommendations, f"Top 10 Recommendations")
+        
+        # Collect confidence scores and log per-profile stats
+        profile_confidences = []
+        for song, score, confidence, _ in recommendations:
+            profile_confidences.append(confidence)
+            all_confidences.append(confidence)
+        
+        # Log per-profile statistics
+        if profile_confidences:
+            profile_avg = sum(profile_confidences) / len(profile_confidences)
+            profile_min = min(profile_confidences)
+            profile_max = max(profile_confidences)
+            profile_low_count = sum(1 for c in profile_confidences if c < 0.6)
+            
+            logger.info(f"{profile_name} - Stats: Avg confidence={profile_avg:.2f}, Min={profile_min:.2f}, Max={profile_max:.2f}, Low confidence count={profile_low_count}")
+            
+            # Print per-profile summary
+            print("\n" + "-"*80)
+            print(f"{profile_name} - PROFILE SUMMARY")
+            print("-"*80)
+            print(f"Average confidence: {profile_avg:.2f}")
+            print(f"Min confidence: {profile_min:.2f}")
+            print(f"Max confidence: {profile_max:.2f}")
+            print(f"Low confidence recommendations (<0.6): {profile_low_count}")
+            print("-"*80)
     
-    # Test one edge case with all strategies for comparison
-    test_edge_case = "Impossible Combo"
-    user_prefs = edge_case_profiles[test_edge_case]
-    
-    print(f"\n{'='*100}")
-    print(f"EDGE CASE: {test_edge_case}")
-    print(f"Preferences: {user_prefs}")
-    print(f"Challenge: No song has both rock + chill (rock is intense, lofi is chill)")
-    print(f"{'='*100}\n")
-    
-    for strategy in strategies:
-        recommendations = recommend_songs(user_prefs, songs, k=3, strategy=strategy)
-        print_recommendations_table(recommendations, f"[{strategy.get_name()}] Top 3")
+    # Log summary statistics
+    if all_confidences:
+        avg_confidence = sum(all_confidences) / len(all_confidences)
+        min_confidence = min(all_confidences)
+        max_confidence = max(all_confidences)
+        low_confidence_count = sum(1 for c in all_confidences if c < 0.6)
+        
+        logger.info(f"\nSUMMARY STATISTICS:")
+        logger.info(f"Total recommendations: {len(all_confidences)}")
+        logger.info(f"Average confidence: {avg_confidence:.2f}")
+        logger.info(f"Min confidence: {min_confidence:.2f}")
+        logger.info(f"Max confidence: {max_confidence:.2f}")
+        logger.info(f"Low confidence recommendations (<0.6): {low_confidence_count}")
+        logger.info("Application completed successfully")
+        
+        print("\n" + "="*80)
+        print("SUMMARY STATISTICS")
+        print("="*80)
+        print(f"Total recommendations: {len(all_confidences)}")
+        print(f"Average confidence: {avg_confidence:.2f}")
+        print(f"Min confidence: {min_confidence:.2f}")
+        print(f"Max confidence: {max_confidence:.2f}")
+        print(f"Low confidence recommendations (<0.6): {low_confidence_count}")
 
 
 if __name__ == "__main__":

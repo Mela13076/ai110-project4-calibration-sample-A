@@ -1,5 +1,9 @@
 import csv
+import logging
 from abc import ABC, abstractmethod
+
+# Configure logger for this module
+logger = logging.getLogger(__name__)
 
 
 def load_songs(filename):
@@ -24,7 +28,7 @@ def load_songs(filename):
 				'acousticness': float(row['acousticness'])
 			}
 			songs.append(song)
-	print(f"Loaded songs: {len(songs)}")
+	logger.info(f"Successfully loaded {len(songs)} songs from {filename}")
 	return songs
 
 
@@ -39,6 +43,11 @@ class ScoringStrategy(ABC):
 	@abstractmethod
 	def get_name(self):
 		"""Return the name of this strategy."""
+		pass
+	
+	@abstractmethod
+	def max_score(self):
+		"""Return the maximum possible score for this strategy."""
 		pass
 
 
@@ -64,6 +73,9 @@ class EnergyFocusedStrategy(ScoringStrategy):
 	
 	def get_name(self):
 		return "Energy-Focused"
+	
+	def max_score(self):
+		return 4.0  # 1.0 (genre) + 3.0 (max energy)
 
 
 class GenreFirstStrategy(ScoringStrategy):
@@ -92,6 +104,9 @@ class GenreFirstStrategy(ScoringStrategy):
 	
 	def get_name(self):
 		return "Genre-First"
+	
+	def max_score(self):
+		return 5.0  # 3.0 (genre) + 1.0 (mood) + 1.0 (max energy)
 
 
 class MoodFirstStrategy(ScoringStrategy):
@@ -120,6 +135,9 @@ class MoodFirstStrategy(ScoringStrategy):
 	
 	def get_name(self):
 		return "Mood-First"
+	
+	def max_score(self):
+		return 5.5  # 2.5 (mood) + 2.0 (max energy) + 1.0 (genre)
 
 
 class BalancedStrategy(ScoringStrategy):
@@ -149,6 +167,47 @@ class BalancedStrategy(ScoringStrategy):
 	
 	def get_name(self):
 		return "Balanced"
+	
+	def max_score(self):
+		return 3.0  # 1.0 (genre) + 1.0 (mood) + 1.0 (max energy)
+
+
+def calculate_confidence(score, song, user_prefs, strategy):
+	"""
+	Calculate confidence score (0.0 to 1.0) for a recommendation.
+	
+	Args:
+		score: Raw score from the scoring strategy
+		song: Song dictionary
+		user_prefs: User preferences dictionary
+		strategy: ScoringStrategy instance
+	
+	Returns:
+		float: Confidence score between 0.0 and 1.0
+	"""
+	# Base confidence from normalized score
+	max_possible = strategy.max_score()
+	base_confidence = min(score / max_possible, 1.0) if max_possible > 0 else 0.0
+	
+	# Boost confidence for exact matches
+	exact_matches = 0
+	if song['genre'] == user_prefs['genre']:
+		exact_matches += 1
+	if song['mood'] == user_prefs['mood']:
+		exact_matches += 1
+	
+	# Boost for close energy match
+	energy_diff = abs(song['energy'] - user_prefs['energy'])
+	if energy_diff < 0.15:
+		exact_matches += 1
+	elif energy_diff < 0.3:
+		exact_matches += 0.5
+	
+	# Apply confidence boost based on matches (up to +0.2)
+	confidence_boost = min(exact_matches * 0.07, 0.2)
+	final_confidence = min(base_confidence + confidence_boost, 1.0)
+	
+	return final_confidence
 
 
 def score_song(song, user_prefs, strategy=None):
@@ -165,7 +224,7 @@ def score_song(song, user_prefs, strategy=None):
 def recommend_songs(user_prefs, songs, k, strategy=None, use_diversity_penalty=False):
 	"""
 	Score all songs and return top k recommendations sorted by score (highest first).
-	Returns list of tuples: (song, score, explanation)
+	Returns list of tuples: (song, score, confidence, explanation)
 	
 	Args:
 		user_prefs: User preference dictionary
@@ -176,6 +235,8 @@ def recommend_songs(user_prefs, songs, k, strategy=None, use_diversity_penalty=F
 	"""
 	if strategy is None:
 		strategy = EnergyFocusedStrategy()
+	
+	logger.info(f"Processing recommendation request: genre={user_prefs.get('genre')}, mood={user_prefs.get('mood')}, energy={user_prefs.get('energy')}, strategy={strategy.get_name()}")
 	
 	def get_explanation(song, score, penalty_applied=False):
 		"""Generate explanation for this recommendation."""
@@ -232,17 +293,33 @@ def recommend_songs(user_prefs, songs, k, strategy=None, use_diversity_penalty=F
 				penalty_applied = True
 			
 			adjusted_score = score + penalty
+			confidence = calculate_confidence(adjusted_score, song, user_prefs, strategy)
 			explanation = get_explanation(song, adjusted_score, penalty_applied)
 			
-			recommendations.append((song, adjusted_score, explanation))
+			# Log low confidence warnings
+			if confidence < 0.6:
+				logger.warning(f"Low confidence ({confidence:.2f}) for recommendation: {song['title']} by {song['artist']}")
+			
+			recommendations.append((song, adjusted_score, confidence, explanation))
 			used_artists.add(song['artist'])
 			used_genres.add(song['genre'])
 		
+		logger.info(f"Generated {len(recommendations)} recommendations with diversity penalty")
 		return recommendations
 	else:
 		# Original behavior: just sort by score
 		scored_songs_with_explanations = [
-			(song, score, get_explanation(song, score, False))
+			(song, score, calculate_confidence(score, song, user_prefs, strategy), get_explanation(song, score, False))
 			for song, score, _ in scored_songs
 		]
-		return sorted(scored_songs_with_explanations, key=lambda x: x[1], reverse=True)[:k]
+		recommendations = sorted(scored_songs_with_explanations, key=lambda x: x[1], reverse=True)[:k]
+		
+		# Log low confidence warnings
+		for song, score, confidence, _ in recommendations:
+			if confidence < 0.6:
+				logger.warning(f"Low confidence ({confidence:.2f}) for recommendation: {song['title']} by {song['artist']}")
+		
+		# Log summary
+		avg_confidence = sum(rec[2] for rec in recommendations) / len(recommendations) if recommendations else 0
+		logger.info(f"Generated {len(recommendations)} recommendations. Average confidence: {avg_confidence:.2f}")
+		return recommendations

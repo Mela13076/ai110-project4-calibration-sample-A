@@ -1,239 +1,148 @@
-# 🎵 Music Recommender Simulation
+# 🎵 Music Recommender with Confidence Scoring
 
-## Project Summary
+A content-based music recommendation system that scores songs based on user preferences (genre, mood, energy) and provides **confidence scores** to indicate recommendation reliability.
 
-In this project you will build and explain a small music recommender system.
+## Key Features
 
-Your goal is to:
+- **Confidence Scoring (0.0-1.0)**: Each recommendation includes a confidence score reflecting how well it matches user preferences
+- **Multiple Scoring Strategies**: EnergyFocused, GenreFirst, MoodFirst, Balanced
+- **Diversity Penalty**: Optional feature to avoid recommending the same artist twice
+- **Comprehensive Logging**: Tracks all queries, low-confidence warnings, and performance metrics
+- **14 Comprehensive Tests**: Validates confidence scoring, matching quality, and edge cases
 
-- Represent songs and a user "taste profile" as data
-- Design a scoring rule that turns that data into recommendations
-- Evaluate what your system gets right and wrong
-- Reflect on how this mirrors real world AI recommenders
+## How It Works
 
-Replace this paragraph with your own summary of what your version does.
+### System Architecture
 
----
+![System Diagram](System%20Diagram.png)
 
-## How The System Works
+The system follows a linear data flow: user input → retrieval of songs → scoring based on preferences → confidence evaluation → ranked output. Results are validated through 14 unit tests and human review, with logging tracking all operations throughout the pipeline.
 
-Explain your design in plain language.
+**Key Components:**
+- **Retriever**: Loads 50 songs from the database
+- **Scoring Agent**: Calculates similarity scores using one of 4 strategies
+- **Evaluator**: Converts scores to confidence values (0.0-1.0)
+- **Testing & Human Review**: Validates correctness and checks for bias
+- **Logging**: Tracks all queries and performance metrics
 
-Some prompts to answer:
+### Confidence Scoring Explained
 
-- What features does each `Song` use in your system
-  - For example: genre, mood, energy, tempo
-- What information does your `UserProfile` store
-- How does your `Recommender` compute a score for each song
-- How do you choose which songs to recommend
+Confidence = normalized score + bonus for exact matches
+- **Base**: Score / Max_Possible_Score
+- **Bonus**: +0.07 per exact match (genre, mood, close energy)
+- **Result**: Capped at 1.0
 
-You can include a simple diagram or bullet list if helpful.
+#### Scoring Example (Balanced Strategy)
+- Genre match: +1.0
+- Mood match: +1.0
+- Energy similarity: +0 to 1.0 (based on closeness)
+- **Max score**: 3.0
 
-1. This system implements **content-based filtering**, recommending songs similar to what the user prefers by comparing song features.
-  
-    Song: Stores `genre`, `mood`, `energy`, `tempo_bpm`, `valence`, `danceability`, and `acousticness` for each track.
+#### Data Flow Example
 
-    UserProfile: Stores preferred `genre`, `mood`, and target values for numerical features (`energy`, `tempo`, `valence`, `danceability`, `acousticness`).
+User requests: "pop, happy, 0.8 energy"
+↓
+Score 50 songs using Balanced strategy
+↓
+Top songs: Love Story (2.99/3.0), Sunrise City (2.98/3.0)
+↓
+Calculate confidence: 2.99/3.0 + bonuses = 1.00
+↓
+Output: "Love Story - Confidence: 1.00 - Matches your pop preference, has happy mood, perfect energy match"
 
-    Scoring: For each song, the recommender calculates a score by:
-      1. Matching categorical features (genre, mood)
-      2. Rewarding numerical features close to user preferences: `1 - |user_preference - song_value|`
-      3. Combining all scores with weights reflecting feature importance
+## Setup & Usage
 
-    Recommendation: Ranks songs by score and recommends the top matches.
-  2. 
-  **Algorithm Recipe**
-  - Genre Match: **+2.0 points** (highest weight)
-  - Mood Match: **+1.0 point**
-  - Energy Similarity: **+0 to 1.5 points** based on distance: `1.5 × (1 - |song.energy - user.energy|)`
-  
-  **Potential Biases**
-  
-  This system may over-prioritize genre matches, potentially ignoring songs that match the user's mood but are from a different genre. It also has limited diversity due to the small 20-song catalog and cannot account for listening context or recent history.
-
----
-
-## Getting Started
-
-### Setup
-
-1. Create a virtual environment (optional but recommended):
-
-   ```bash
-   python -m venv .venv
-   source .venv/bin/activate      # Mac or Linux
-   .venv\Scripts\activate         # Windows
-
-2. Install dependencies
-
+### Installation
 ```bash
 pip install -r requirements.txt
 ```
 
-3. Run the app:
-
+### Run the System
 ```bash
-python -m src.main
+python src/main.py
 ```
 
-### Running Tests
-
-Run the starter tests with:
-
+### Run Tests
 ```bash
-pytest
+python -m pytest
 ```
 
-You can add more tests in `tests/test_recommender.py`.
+## Test Results
 
----
+✅ **14/14 tests passed**
 
-## Experiments You Tried
+### Test Coverage
+- Confidence bounds (0.0-1.0)
+- Perfect match detection (confidence > 0.9)
+- Poor match detection (confidence < 0.7)
+- Score-confidence correlation
+- Edge cases (zero score, extreme energy, non-existent genre)
 
-Use this section to document the experiments you ran. For example:
+### Performance Results
+Tested on 2 user profiles with 10 recommendations each:
 
-- What happened when you changed the weight on genre from 2.0 to 0.5
-- What happened when you added tempo or valence to the score
-- How did your system behave for different types of users
+| Profile | Avg Confidence | Min | Max | Low Confidence (<0.6) |
+|---------|-------|-----|-----|-----------|
+| High-Energy Pop | 0.90 | 0.79 | 1.00 | 0/10 |
+| Chill Lofi | 0.59 | 0.38 | 1.00 | 6/10 |
+| **Overall** | **0.74** | **0.38** | **1.00** | **6/20** |
 
----
+## Design Decisions
 
-## Limitations and Risks
+1. **Confidence Scoring**: Provides transparency—users see how confident the system is in each recommendation
+2. **Balanced Strategy**: Equal weighting (genre, mood, energy) works well for diverse preferences
+3. **Logging**: Tracks all operations for debugging and evaluation
+4. **Multiple Strategies**: Shows how weighting changes recommendations
 
-Summarize some limitations of your recommender.
+## Limitations & Biases
 
-Examples:
+- **Small catalog** (50 songs): Limited real-world applicability
+- **Genre bias**: Perfect matches on genre/mood inflate confidence; songs with only energy match get low confidence
+- **No temporal context**: Doesn't account for user mood evolution or listening history
+- **Lofi challenges**: Genre has limited exact matches, forcing lower confidence recommendations
+- **Energy weighting**: Songs with close energy but mismatched genre/mood still score reasonably well
 
-- It only works on a tiny catalog
-- It does not understand lyrics or language
-- It might over favor one genre or mood
+## Reliability & Evaluation
 
-You will go deeper on this in your model card.
+### What Worked Well ✅
+- Perfect matches (3/3 attributes) reliably achieve 0.99-1.00 confidence
+- Test coverage for boundary conditions (zero score, energy extremes)
+- Logging catches low-confidence recommendations for review
 
----
+### What Needs Improvement ⚠️
+- Some genres (lofi, reggae) lack sufficient exact matches
+- Confidence can be misleading when only energy matches
+- Small dataset makes generalization difficult
 
 ## Reflection
 
-Read and complete `model_card.md`:
+**What This Teaches About AI Systems:**
+- Simple scoring rules feel "smart" to users, even when deterministic
+- Numbers have outsized impact—small weighting changes dramatically alter recommendations
+- Confidence scores are only as good as the underlying scoring logic
 
-[**Model Card**](model_card.md)
+**Potential Misuse:**
+- Users might over-trust high confidence scores without understanding the scoring method
+- Could entrench filter bubbles if confidence reinforces genre/mood preferences
+- Small dataset provides false sense of comprehensiveness
 
-**My biggest learning:** Doubling energy weight (1.5 → 3.0) totally changed behavior without any warning. Small numbers have outsized impact. AI tools helped me identify filter bubble biases, but I verified the math manually using actual song data from `songs.csv`.
+**Surprises During Testing:**
+- Lofi + chill profile had much lower confidence (0.59 vs 0.90) due to fewer exact matches
+- Energy similarity alone can score reasonably well even with genre/mood mismatch
+- Diversity penalty significantly impacts recommendation quality for small catalogs
 
-**What surprised me:** Users feel the recommendations are "smart" even though it's just "find songs close to my energy." A simple explanation ("Perfect energy match") makes it feel intentional.
+## Next Steps
 
-**Next steps:** Add serendipity factor to break bubbles, test with real users on both versions, and build a profile detector to figure out what users actually care about (energy vs. genre vs. mood).
+- Expand dataset beyond 50 songs
+- Add serendipity factor (occasional off-genre recommendations)
+- Test with real users on different preference profiles
+- Build adaptive weighting based on user feedback
+- Implement collaborative filtering (user-user similarity)
 
-Write 1 to 2 paragraphs here about what you learned:
+## Files
 
-- about how recommenders turn data into predictions
-- about where bias or unfairness could show up in systems like this
-
-
----
-
-## 7. `model_card_template.md`
-
-Combines reflection and model card framing from the Module 3 guidance. :contentReference[oaicite:2]{index=2}  
-
-```markdown
-# 🎧 Model Card - Music Recommender Simulation
-
-## 1. Model Name
-
-Give your recommender a name, for example:
-
-> VibeFinder 1.0
-
----
-
-## 2. Intended Use
-
-- What is this system trying to do
-- Who is it for
-
-Example:
-
-> This model suggests 3 to 5 songs from a small catalog based on a user's preferred genre, mood, and energy level. It is for classroom exploration only, not for real users.
-
----
-
-## 3. How It Works (Short Explanation)
-
-Describe your scoring logic in plain language.
-
-- What features of each song does it consider
-- What information about the user does it use
-- How does it turn those into a number
-
-Try to avoid code in this section, treat it like an explanation to a non programmer.
-
----
-
-## 4. Data
-
-Describe your dataset.
-
-- How many songs are in `data/songs.csv`
-- Did you add or remove any songs
-- What kinds of genres or moods are represented
-- Whose taste does this data mostly reflect
-
----
-
-## 5. Strengths
-
-Where does your recommender work well
-
-You can think about:
-- Situations where the top results "felt right"
-- Particular user profiles it served well
-- Simplicity or transparency benefits
-
----
-
-## 6. Limitations and Bias
-
-Where does your recommender struggle
-
-Some prompts:
-- Does it ignore some genres or moods
-- Does it treat all users as if they have the same taste shape
-- Is it biased toward high energy or one genre by default
-- How could this be unfair if used in a real product
-
----
-
-## 7. Evaluation
-
-How did you check your system
-
-Examples:
-- You tried multiple user profiles and wrote down whether the results matched your expectations
-- You compared your simulation to what a real app like Spotify or YouTube tends to recommend
-- You wrote tests for your scoring logic
-
-You do not need a numeric metric, but if you used one, explain what it measures.
-
----
-
-## 8. Future Work
-
-If you had more time, how would you improve this recommender
-
-Examples:
-
-- Add support for multiple users and "group vibe" recommendations
-- Balance diversity of songs instead of always picking the closest match
-- Use more features, like tempo ranges or lyric themes
-
----
-
-## 9. Personal Reflection
-
-A few sentences about what you learned:
-
-- What surprised you about how your system behaved
-- How did building this change how you think about real music recommenders
-- Where do you think human judgment still matters, even if the model seems "smart"
-
+- `src/main.py` - Application entry point with logging
+- `src/recommender.py` - Core logic (strategies, confidence calculation)
+- `tests/test_recommender.py` - 14 unit tests
+- `data/songs.csv` - 50 songs with 10 audio features
+- `logs/recommender.log` - Execution logs
