@@ -1,137 +1,106 @@
-# 🎧 Model Card: Music Recommender Simulation
+# Model Card: VibeFinder
 
-## 1. Model Name  
+## 1. Model Name
 
-Give your model a short, descriptive name.  
-Example: **VibeFinder 1.0**  
+VibeFinder
 
- 1. VibeFinder
----
+## 2. Intended Use
 
-## 2. Intended Use  
+VibeFinder is a classroom recommender system that generates top-k song recommendations from structured preferences:
+- preferred genre
+- preferred mood
+- preferred energy (0.0 to 1.0)
 
-Describe what your recommender is designed to do and who it is for. 
+It is intended for learning and analysis, not production use.
 
-Prompts:  
+## 3. Base Project Context
 
-- What kind of recommendations does it generate  
-- What assumptions does it make about the user  
-- Is this for real users or classroom exploration  
+This system extends the CodePath Project 4 starter recommender.
 
-1. This is a classroom exploration system that generates song recommendations based on user preferences for genre and energy level. It assumes users have a defined musical taste and clear energy preference (calm vs. energetic). This is for learning purposes, not real users—to understand how algorithm design choices create filter bubbles.
+Starter scope:
+- load songs from CSV,
+- score songs using simple heuristics,
+- return ranked recommendations.
 
+Extension scope in this version:
+- confidence scoring,
+- multiple scoring strategies,
+- reliability checks and tests.
 
----
+## 4. How the Model Works
 
-## 3. How the Model Works  
+Each song receives a strategy-specific score based on how well it matches user preferences.
 
-Explain your scoring approach in simple language.  
+Current default demonstration strategy (`Balanced`):
+- genre match: +1.0
+- mood match: +1.0
+- energy similarity: +0.0 to +1.0 based on closeness
 
-Prompts:  
+A confidence value is then computed:
+- normalize by strategy max score,
+- add a small bonus for exact/close matches,
+- cap at 1.0.
 
-- What features of each song are used (genre, energy, mood, etc.)  
-- What user preferences are considered  
-- How does the model turn those into a score  
-- What changes did you make from the starter logic  
+Final output includes:
+- song metadata,
+- raw score,
+- confidence,
+- explanation text.
 
-Avoid code here. Pretend you are explaining the idea to a friend who does not program.
+## 5. Data
 
+Dataset: `data/songs.csv`
 
-1. The recommender scores each song on: matching your genre preference (+1.0 point), matching your energy level (+up to 3.0 points), and mood match (turned off). Energy is the big factor—it calculates how close the song's energy is to what you want, with closer matches scoring higher. All scores add up, songs are ranked, and you get the top k recommendations.
+- 50 songs.
+- Includes features such as genre, mood, energy, tempo, valence, danceability, and acousticness.
+- No user-history or behavioral feedback data is included.
 
-    Key change: Energy importance was doubled from the starter (1.5 to 3.0 max points) and mood was commented out entirely.
+Missing signals:
+- long-term listener history,
+- contextual factors (time, activity, session intent),
+- popularity and freshness dynamics.
 
----
+## 6. Strengths
 
-## 4. Data  
+- Transparent recommendations: users see both rank and confidence.
+- Handles mixed preferences better with Balanced strategy than energy-only weighting.
+- Provides understandable explanations for why songs were selected.
+- Includes tests for confidence bounds, ranking consistency, and edge cases.
 
-Describe the dataset the model uses.  
+## 7. Limitations and Bias
 
+- Small catalog limits coverage and diversity.
+- Heuristic scoring can over-reward single dimensions in some strategies.
+- Confidence is heuristic calibration, not statistically learned uncertainty.
+- Users with niche tastes may get lower-confidence outputs due to sparse matches.
 
-Prompts:  
+## 8. Evaluation Summary
 
-- How many songs are in the catalog  
-- What genres or moods are represented  
-- Did you add or remove data  
-- Are there parts of musical taste missing in the dataset  
+Evaluation methods:
+- automated unit tests (`python -m pytest`),
+- manual review of end-to-end outputs for multiple user profiles.
 
-1. The catalog has 20 songs with 17 genres represented (pop, lofi, rock, ambient, jazz, synthwave, indie pop, r&b, edm, folk, hip-hop, reggae, metal, classical, country, soul, blues). No songs were added or removed. Each song has energy, tempo, mood, and other musical attributes. Missing: artist popularity, user history, seasonal preferences—anything about *who* the user is beyond their genre and energy preference.
+Observed behavior:
+- exact matches tend to produce high confidence,
+- partial/mismatched items are still returned but with lower confidence,
+- low-confidence warnings identify weaker recommendation sets.
 
----
+## 9. AI Collaboration Reflection
 
-## 5. Strengths  
+How AI assistance was used:
+- generated and refined confidence-scoring ideas,
+- proposed additional edge-case tests,
+- helped improve explanation wording and documentation clarity.
 
-Where does your system seem to work well  
+One helpful AI suggestion:
+- add explicit confidence boundary tests and mismatch tests, which improved reliability confidence.
 
-Prompts:  
+One flawed AI suggestion:
+- over-prioritize energy weighting early on; this harmed genre/mood alignment for some users and was corrected by emphasizing the Balanced strategy.
 
-- User types for which it gives reasonable results  
-- Any patterns you think your scoring captures correctly  
-- Cases where the recommendations matched your intuition  
+## 10. Future Work
 
-1. It works really well for users whose main priority is energy level. The high-energy weighting correctly separates gym songs (Gym Hero at 0.93 energy, Bass Drop Nights at 0.89) from chill songs (Library Rain at 0.35, Spacewalk Thoughts at 0.28). Genre matching still helps when energy aligns. The explanations ("Perfect energy match") make sense to users.
-
----
-
-## 6. Limitations and Bias 
-
-Where the system struggles or behaves unfairly. 
-
-Prompts:  
-
-- Features it does not consider  
-- Genres or moods that are underrepresented  
-- Cases where the system overfits to one preference  
-- Ways the scoring might unintentionally favor some users  
-
-  1. The recommender weights song energy (how intense/fast it is) very heavily—3x more important than genre. This creates a "trap" where users get locked into only high-energy or only low-energy songs. A user who likes pop music but prefers calm, relaxing songs won't see any upbeat pop songs—instead, they'll only get mellow lofi or ambient tracks. The system forces them into a narrow energy band and ignores their genre preference if energy doesn't align.
-
----
-
-## 7. Evaluation  
-
-How you checked whether the recommender behaved as expected. 
-
-Prompts:  
-
-- Which user profiles you tested  
-- What you looked for in the recommendations  
-- What surprised you  
-- Any simple tests or comparisons you ran  
-
-No need for numeric metrics unless you created some.
-
-  1. I tested three user profiles: a high-energy gym-goer, a low-energy lofi listener, and a pop fan who wanted calm music. 
-    
-    The gym-goer got solid high-energy recommendations (Gym Hero, Bass Drop Nights, Storm Runner), which matched expectations. The lofi listener correctly received chill, low-energy songs. However, the pop fan with low-energy preference got almost no pop songs—instead receiving ambient and lofi tracks. This confirmed the energy filter bubble problem described in limitations.
-
-    What surprised me: The system treats completely different genres (metal vs. classical) as equivalent if they match energy, which feels wrong. I also noticed that removing the mood check eliminated any emotional context from recommendations, making results feel generic.
-
----
-
-## 8. Future Work  
-
-Ideas for how you would improve the model next.  
-
-Prompts:  
-
-- Additional features or preferences  
-- Better ways to explain recommendations  
-- Improving diversity among the top results  
-- Handling more complex user tastes  
-
-1. I'd re-enable mood with lower weight (0.3-0.5 points), use the unused features like danceability and acousticness to add diversity, soften the energy penalty so songs outside the range aren't zeroed out completely, and add a "serendipity factor" that occasionally recommends something slightly different to break filter bubbles. Also test with user profiles that prioritize mood or danceability instead of just energy.
-
----
-
-## 9. Personal Reflection  
-
-A few sentences about your experience.  
-
-Prompts:  
-
-- What you learned about recommender systems  
-- Something unexpected or interesting you discovered  
-- How this changed the way you think about music recommendation apps
-
-1. I learned that small weight changes (doubling energy) have huge consequences on what users see. It's wild how the system "silently fails" for users outside the intended profile without any error message. The mood removal was surprising—recommendations felt generic without emotional context. This totally changed how I think about recommendations; they're not mathematical, they're *human*. Good ones need multiple overlapping signals.  
+- Add a standalone evaluation script with aggregate calibration metrics.
+- Expand catalog size and metadata richness.
+- Add user feedback loops for adaptive weighting.
+- Improve diversity control to reduce repeated artists/genres while preserving quality.
