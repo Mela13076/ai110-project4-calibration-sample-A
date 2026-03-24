@@ -10,17 +10,11 @@ You will implement the functions in recommender.py:
 """
 
 import logging
-import os
-from pathlib import Path
 from recommender import (
 	load_songs, 
 	recommend_songs,
 	BalancedStrategy
 )
-
-# Create logs directory if it doesn't exist
-log_dir = Path(__file__).parent.parent / "logs"
-log_dir.mkdir(exist_ok=True)
 
 # Configure logging
 logging.basicConfig(
@@ -28,7 +22,6 @@ logging.basicConfig(
 	format='[%(asctime)s] %(levelname)s: %(message)s',
 	datefmt='%Y-%m-%d %H:%M:%S',
 	handlers=[
-		logging.FileHandler('logs/recommender.log'),
 		logging.StreamHandler()
 	]
 )
