@@ -53,7 +53,7 @@ python src/main.py
 python -m pytest
 ```
 
-Current test suite status: **14/14 passed**.
+Current test suite status: **17/17 passed**.
 ![alt text](<Test Suite Harness.png>)
 ### Example behavior
 Example input profile:
@@ -68,7 +68,7 @@ Typical top output includes songs with high confidence (near 1.00) when all attr
 Implemented reliability components:
 - **Input-to-output confidence scoring** for every recommendation.
 - **Low-confidence warning threshold** (`confidence < 0.6`) in runtime logs.
-- **Evaluation harness** with 14 tests in `tests/test_recommender.py`.
+- **Evaluation harness** with 17 tests in `tests/test_recommender.py`.
 
 Guardrail/evaluator examples:
 1. Perfect matches receive high confidence (`> 0.9`) and rank first.
