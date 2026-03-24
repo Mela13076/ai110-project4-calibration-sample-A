@@ -187,7 +187,7 @@ def calculate_confidence(score, song, user_prefs, strategy):
 	"""
 	# Base confidence from normalized score
 	max_possible = strategy.max_score()
-	base_confidence = min(score / max_possible, 1.0) if max_possible > 0 else 0.0
+	base_confidence = min(max(score / max_possible, 0.0), 1.0) if max_possible > 0 else 0.0
 	
 	# Boost confidence for exact matches
 	exact_matches = 0
@@ -287,7 +287,7 @@ def recommend_songs(user_prefs, songs, k, strategy=None, use_diversity_penalty=F
 				penalty_applied = True
 			
 			# Penalize if genre already appears twice in recommendations
-			genre_count = sum(1 for rec_song, _, _ in recommendations if rec_song['genre'] == song['genre'])
+			genre_count = sum(1 for rec_song, _, _, _ in recommendations if rec_song['genre'] == song['genre'])
 			if genre_count >= 2:
 				penalty -= 1.5  # Penalty for too many songs from same genre
 				penalty_applied = True

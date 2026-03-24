@@ -288,3 +288,97 @@ def test_k_larger_than_dataset():
     recommendations = recommend_songs(user_prefs, songs, k=10, strategy=strategy)
     
     assert len(recommendations) == 4, f"Should return only available songs, got {len(recommendations)}"
+
+
+def make_diversity_test_songs():
+    """Create songs to force duplicate-artist and duplicate-genre penalties."""
+    return [
+        {
+            'id': 1,
+            'title': 'Pop Hit 1',
+            'artist': 'Repeat Artist',
+            'genre': 'pop',
+            'mood': 'happy',
+            'energy': 0.80,
+            'tempo_bpm': 120,
+            'valence': 0.8,
+            'danceability': 0.8,
+            'acousticness': 0.2
+        },
+        {
+            'id': 2,
+            'title': 'Pop Hit 2',
+            'artist': 'Repeat Artist',
+            'genre': 'pop',
+            'mood': 'happy',
+            'energy': 0.79,
+            'tempo_bpm': 122,
+            'valence': 0.79,
+            'danceability': 0.79,
+            'acousticness': 0.21
+        },
+        {
+            'id': 3,
+            'title': 'Pop Hit 3',
+            'artist': 'Repeat Artist',
+            'genre': 'pop',
+            'mood': 'happy',
+            'energy': 0.78,
+            'tempo_bpm': 121,
+            'valence': 0.78,
+            'danceability': 0.78,
+            'acousticness': 0.22
+        },
+        {
+            'id': 4,
+            'title': 'Indie Alt',
+            'artist': 'Different Artist',
+            'genre': 'indie pop',
+            'mood': 'happy',
+            'energy': 0.77,
+            'tempo_bpm': 119,
+            'valence': 0.77,
+            'danceability': 0.77,
+            'acousticness': 0.23
+        }
+    ]
+
+
+def test_diversity_penalty_changes_ranking_order():
+    """Using diversity penalty should reduce duplicate-artist scores."""
+    songs = make_diversity_test_songs()
+    user_prefs = {'genre': 'pop', 'mood': 'happy', 'energy': 0.8}
+    strategy = BalancedStrategy()
+
+    baseline = recommend_songs(user_prefs, songs, k=3, strategy=strategy, use_diversity_penalty=False)
+    with_penalty = recommend_songs(user_prefs, songs, k=3, strategy=strategy, use_diversity_penalty=True)
+
+    # The first recommendation should be unchanged (no prior duplicates yet).
+    assert with_penalty[0][1] == baseline[0][1]
+
+    # Later duplicate-artist recommendations should have lower adjusted score.
+    assert with_penalty[1][1] < baseline[1][1]
+    assert with_penalty[2][1] < baseline[2][1]
+
+
+def test_confidence_non_negative_with_diversity_penalty():
+    """Confidence should stay within [0.0, 1.0] even when penalties reduce score."""
+    songs = make_diversity_test_songs()
+    user_prefs = {'genre': 'pop', 'mood': 'happy', 'energy': 0.8}
+    strategy = BalancedStrategy()
+
+    recommendations = recommend_songs(user_prefs, songs, k=4, strategy=strategy, use_diversity_penalty=True)
+
+    for _, _, confidence, _ in recommendations:
+        assert 0.0 <= confidence <= 1.0, f"Confidence out of bounds under penalty: {confidence}"
+
+
+def test_k_zero_returns_empty_recommendations():
+    """Requesting zero recommendations should return an empty list."""
+    songs = make_test_songs()
+    user_prefs = {'genre': 'pop', 'mood': 'happy', 'energy': 0.8}
+    strategy = BalancedStrategy()
+
+    recommendations = recommend_songs(user_prefs, songs, k=0, strategy=strategy)
+
+    assert recommendations == [], "k=0 should return an empty recommendation list"
